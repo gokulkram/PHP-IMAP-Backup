@@ -16,6 +16,9 @@ $folders = imap_list($imap, $connectionString, "*");
 
 imap_close($imap);
 
+if (!file_exists('./backups/')) {
+	mkdir('./backups/', 0777, true);
+}
 
 $backupFile = fopen('./backups/'. date('Y-m-d_H-i-s'). '.xml', 'w+');
 
@@ -49,9 +52,11 @@ foreach ($folders as $folder) {
 
 		echo '.';
 
-		$message = imap_fetchheader($mailbox, $overview->msgno) . imap_body($mailbox, $overview->msgno);
-
-		fwrite($backupFile, '<![CDATA['.$message.']]>');
+		fwrite($backupFile, '<![CDATA[');
+		// Optimization: Stream header and body separately to reduce memory overhead from concatenation
+		fwrite($backupFile, (string)imap_fetchheader($mailbox, $overview->msgno));
+		fwrite($backupFile, (string)imap_body($mailbox, $overview->msgno));
+		fwrite($backupFile, ']]>');
 
 		fwrite($backupFile, '</message>');
 
