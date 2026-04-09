@@ -49,9 +49,11 @@ foreach ($folders as $folder) {
 
 		echo '.';
 
-		$message = imap_fetchheader($mailbox, $overview->msgno) . imap_body($mailbox, $overview->msgno);
-
-		fwrite($backupFile, '<![CDATA['.$message.']]>');
+		// Streaming message parts to reduce memory overhead
+		fwrite($backupFile, '<![CDATA[');
+		fwrite($backupFile, (string)imap_fetchheader($mailbox, $overview->msgno));
+		fwrite($backupFile, (string)imap_body($mailbox, $overview->msgno));
+		fwrite($backupFile, ']]>');
 
 		fwrite($backupFile, '</message>');
 
