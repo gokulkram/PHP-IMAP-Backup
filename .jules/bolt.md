@@ -1,0 +1,3 @@
+## 2025-05-14 - IMAP Connection Reuse and Streaming
+**Learning:** Establishing a new IMAP connection (especially over SSL) for every folder is a major bottleneck. Reusing the connection with `imap_reopen()` significantly speeds up the process. Also, `imap_fetch_overview()` can be a memory hog when folders have thousands of messages; iterating by sequence number is much lighter.
+**Action:** Always prefer `imap_reopen()` for multi-mailbox operations and use direct sequence iteration when metadata isn't strictly required for the loop itself. Stream large data directly to files using `fwrite()` to keep peak memory low.
