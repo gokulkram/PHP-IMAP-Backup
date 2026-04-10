@@ -14,8 +14,9 @@ or die("can't connect: " . imap_last_error());
 
 $folders = imap_list($imap, $connectionString, "*");
 
-imap_close($imap);
-
+if (!is_dir('./backups/')) {
+	mkdir('./backups/');
+}
 
 $backupFile = fopen('./backups/'. date('Y-m-d_H-i-s'). '.xml', 'w+');
 
@@ -33,37 +34,43 @@ foreach ($folders as $folder) {
 
 	echo $folderPath. ": ";
 
-	fwrite($backupFile, '<folder path="'.$folder.'">');
+	// Reuse the initial IMAP connection handle across all folders instead of calling imap_open() and imap_close() repeatedly.
+	if (imap_reopen($imap, $folder, OP_READONLY, 10)) {
+		fwrite($backupFile, '<folder path="'.$folder.'">');
 
-	$mailbox = imap_open($folder, $username, $password, OP_READONLY, 10);
+		$MC = imap_check($imap);
 
-	$MC = imap_check($mailbox);
+		echo "$MC->Nmsgs mails to backup: ";
 
-	echo "$MC->Nmsgs mails to backup: ";
+		// Using a simple for loop instead of imap_fetch_overview() to reduce memory and CPU overhead, as we only need the message numbers.
+		for ($msgno = 1; $msgno <= $MC->Nmsgs; $msgno++) {
 
-	$result = imap_fetch_overview($mailbox,"1:{$MC->Nmsgs}",0);
+			fwrite($backupFile, '<message number="'.$msgno.'">');
 
-	foreach ($result as $overview) {
+			echo '.';
 
-		fwrite($backupFile, '<message number="'.$overview->msgno.'">');
+			fwrite($backupFile, '<![CDATA[');
 
-		echo '.';
+			// Stream header and body separately to save memory by avoiding large string concatenations.
+			fwrite($backupFile, (string)imap_fetchheader($imap, $msgno));
+			fwrite($backupFile, (string)imap_body($imap, $msgno));
 
-		$message = imap_fetchheader($mailbox, $overview->msgno) . imap_body($mailbox, $overview->msgno);
+			fwrite($backupFile, ']]>');
 
-		fwrite($backupFile, '<![CDATA['.$message.']]>');
+			fwrite($backupFile, '</message>');
 
-		fwrite($backupFile, '</message>');
+		}
 
+		echo "done\n";
+
+		fwrite($backupFile, '</folder>');
+	} else {
+		echo "failed to open folder\n";
 	}
 
-	echo "done\n";
-
-	fwrite($backupFile, '</folder>');
-
-	imap_close($mailbox);
-
 }
+
+imap_close($imap);
 
 fwrite($backupFile, '</folders>');
 fwrite($backupFile, '</backup>');
