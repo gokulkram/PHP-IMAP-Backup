@@ -1,0 +1,3 @@
+## 2025-05-14 - Initial Optimization Strategy
+**Learning:** The `backup.php` script currently opens and closes a new IMAP connection for every folder, which is inefficient. It also concatenates the entire message header and body into a string before writing it to a file, which can cause high memory usage for large emails. Additionally, `imap_fetch_overview()` is used just to get message numbers, which is unnecessary overhead.
+**Action:** Use `imap_reopen()` to reuse connections, stream message parts directly to the file to save memory, and use a simple loop over message numbers instead of fetching overviews.
