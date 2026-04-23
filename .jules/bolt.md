@@ -1,0 +1,3 @@
+## 2024-04-23 - Reusing IMAP connections and streaming content
+**Learning:** Reusing an existing IMAP connection with `imap_reopen()` is significantly faster than establishing a new connection with `imap_open()` for every folder, as it avoids repeated TCP/TLS handshakes and authentication. Additionally, streaming message parts directly to the output file using `fwrite()` reduces peak memory usage compared to string concatenation, which is critical when handling large mailboxes or messages.
+**Action:** Always prefer `imap_reopen()` for multi-folder operations and use streaming writes for large data payloads.
