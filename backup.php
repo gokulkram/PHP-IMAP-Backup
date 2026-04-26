@@ -14,7 +14,7 @@ or die("can't connect: " . imap_last_error());
 
 $folders = imap_list($imap, $connectionString, "*");
 
-imap_close($imap);
+// Keep $imap open to reuse connection for folder backup
 
 
 $backupFile = fopen('./backups/'. date('Y-m-d_H-i-s'). '.xml', 'w+');
@@ -33,15 +33,20 @@ foreach ($folders as $folder) {
 
 	echo $folderPath. ": ";
 
+	// Reuse the initial IMAP connection handle with imap_reopen() instead of repeatedly calling imap_open() and imap_close().
+	// This reduces authentication overhead for each folder.
+	if (!imap_reopen($imap, $folder, OP_READONLY, 10)) {
+		echo "Failed to reopen $folder: " . imap_last_error() . "\n";
+		continue;
+	}
+
 	fwrite($backupFile, '<folder path="'.$folder.'">');
 
-	$mailbox = imap_open($folder, $username, $password, OP_READONLY, 10);
-
-	$MC = imap_check($mailbox);
+	$MC = imap_check($imap);
 
 	echo "$MC->Nmsgs mails to backup: ";
 
-	$result = imap_fetch_overview($mailbox,"1:{$MC->Nmsgs}",0);
+	$result = imap_fetch_overview($imap,"1:{$MC->Nmsgs}",0);
 
 	foreach ($result as $overview) {
 
@@ -49,7 +54,8 @@ foreach ($folders as $folder) {
 
 		echo '.';
 
-		$message = imap_fetchheader($mailbox, $overview->msgno) . imap_body($mailbox, $overview->msgno);
+		// Explicitly cast to (string) for PHP 8+ type safety and consistency
+		$message = (string)imap_fetchheader($imap, $overview->msgno) . (string)imap_body($imap, $overview->msgno);
 
 		fwrite($backupFile, '<![CDATA['.$message.']]>');
 
@@ -61,9 +67,10 @@ foreach ($folders as $folder) {
 
 	fwrite($backupFile, '</folder>');
 
-	imap_close($mailbox);
-
 }
+
+// Close connection after all folders are processed
+imap_close($imap);
 
 fwrite($backupFile, '</folders>');
 fwrite($backupFile, '</backup>');
