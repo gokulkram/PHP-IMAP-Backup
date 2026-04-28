@@ -1,0 +1,3 @@
+## 2026-04-28 - IMAP Connection Reuse and Message Iteration
+**Learning:** Reusing an IMAP connection with `imap_reopen()` avoids the heavy cost of authentication and TLS handshake for every folder. Additionally, replacing `imap_fetch_overview()` with a simple `for` loop from 1 to `Nmsgs` avoids unnecessary network requests and memory allocation when only message numbers are needed.
+**Action:** Always check if a persistent connection can be reused before opening a new one in loop-based network operations. Avoid high-level metadata fetch functions if only primitive sequences (like IDs or indices) are required.
