@@ -1,0 +1,3 @@
+## 2026-04-29 - IMAP Optimization: Reopening Connections and Streaming Content
+**Learning:** Reusing an IMAP connection via `imap_reopen()` significantly reduces the latency associated with multiple `imap_open()` and `imap_close()` calls during folder iteration. Additionally, avoiding `imap_fetch_overview()` when processing all messages sequentially and streaming content directly to files using multiple `fwrite()` calls improves both time and memory efficiency.
+**Action:** Always prefer `imap_reopen()` for folder switching and stream large data chunks directly to the output stream instead of concatenating them in memory.
