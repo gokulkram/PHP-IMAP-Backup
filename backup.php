@@ -14,9 +14,6 @@ or die("can't connect: " . imap_last_error());
 
 $folders = imap_list($imap, $connectionString, "*");
 
-imap_close($imap);
-
-
 $backupFile = fopen('./backups/'. date('Y-m-d_H-i-s'). '.xml', 'w+');
 
 fwrite($backupFile, '<backup>');
@@ -35,23 +32,28 @@ foreach ($folders as $folder) {
 
 	fwrite($backupFile, '<folder path="'.$folder.'">');
 
-	$mailbox = imap_open($folder, $username, $password, OP_READONLY, 10);
+	// Reuse the existing IMAP connection to reduce overhead
+	if (!imap_reopen($imap, $folder, OP_READONLY, 10)) {
+		echo "fail: " . imap_last_error() . "\n";
+		continue;
+	}
 
-	$MC = imap_check($mailbox);
+	$MC = imap_check($imap);
 
 	echo "$MC->Nmsgs mails to backup: ";
 
-	$result = imap_fetch_overview($mailbox,"1:{$MC->Nmsgs}",0);
+	// Iterate through messages using message numbers to avoid imap_fetch_overview() overhead
+	for ($msgno = 1; $msgno <= $MC->Nmsgs; $msgno++) {
 
-	foreach ($result as $overview) {
-
-		fwrite($backupFile, '<message number="'.$overview->msgno.'">');
+		fwrite($backupFile, '<message number="'.$msgno.'">');
 
 		echo '.';
 
-		$message = imap_fetchheader($mailbox, $overview->msgno) . imap_body($mailbox, $overview->msgno);
-
-		fwrite($backupFile, '<![CDATA['.$message.']]>');
+		fwrite($backupFile, '<![CDATA[');
+		// Stream message header and body directly to file to reduce peak memory usage
+		fwrite($backupFile, (string)imap_fetchheader($imap, $msgno));
+		fwrite($backupFile, (string)imap_body($imap, $msgno));
+		fwrite($backupFile, ']]>');
 
 		fwrite($backupFile, '</message>');
 
@@ -61,9 +63,9 @@ foreach ($folders as $folder) {
 
 	fwrite($backupFile, '</folder>');
 
-	imap_close($mailbox);
-
 }
+
+imap_close($imap);
 
 fwrite($backupFile, '</folders>');
 fwrite($backupFile, '</backup>');
