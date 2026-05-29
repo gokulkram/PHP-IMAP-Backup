@@ -1,0 +1,3 @@
+## 2026-05-29 - IMAP Connection Reuse and Redundant Overview Removal
+**Learning:** Reusing IMAP connections with `imap_reopen()` significantly reduces execution time by avoiding repeated TCP/TLS handshakes and re-authentication for each folder. Additionally, replacing `imap_fetch_overview()` with a simple sequence loop when only message numbers are needed eliminates an unnecessary server round-trip per folder.
+**Action:** Always check if a persistent connection can be transitioned to a new context (like a different folder) before closing and reopening. Avoid fetching metadata batches if only the sequence range is required.
