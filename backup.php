@@ -11,11 +11,8 @@ $imap = imap_open($connectionString, $username, $password, OP_READONLY, 10)
 or die("can't connect: " . imap_last_error());
 
 
-
+// Fetch folder list while the connection is open
 $folders = imap_list($imap, $connectionString, "*");
-
-imap_close($imap);
-
 
 $backupFile = fopen('./backups/'. date('Y-m-d_H-i-s'). '.xml', 'w+');
 
@@ -28,28 +25,33 @@ echo "Backing up:\n";
 
 foreach ($folders as $folder) {
 
-
 	$folderPath = str_replace($connectionString, "", $folder);
 
 	echo $folderPath. ": ";
 
-	fwrite($backupFile, '<folder path="'.$folder.'">');
+	// OPTIMIZATION: Reuse the existing IMAP connection with imap_reopen() instead of imap_open().
+	// This avoids the overhead of establishing a new connection/handshake for every folder.
+	if (!imap_reopen($imap, $folder, OP_READONLY, 10)) {
+		echo "Failed to reopen $folder: " . imap_last_error() . "\n";
+		continue;
+	}
 
-	$mailbox = imap_open($folder, $username, $password, OP_READONLY, 10);
-
-	$MC = imap_check($mailbox);
+	$MC = imap_check($imap);
 
 	echo "$MC->Nmsgs mails to backup: ";
 
-	$result = imap_fetch_overview($mailbox,"1:{$MC->Nmsgs}",0);
+	fwrite($backupFile, '<folder path="'.$folder.'">');
 
-	foreach ($result as $overview) {
+	// OPTIMIZATION: Instead of calling imap_fetch_overview() to get message numbers,
+	// we use a direct loop from 1 to N. This avoids an extra server round-trip for the overview.
+	for ($msgno = 1; $msgno <= $MC->Nmsgs; $msgno++) {
 
-		fwrite($backupFile, '<message number="'.$overview->msgno.'">');
+		fwrite($backupFile, '<message number="'.$msgno.'">');
 
 		echo '.';
 
-		$message = imap_fetchheader($mailbox, $overview->msgno) . imap_body($mailbox, $overview->msgno);
+		// Fetch header and body sequentially using the same connection
+		$message = (string)imap_fetchheader($imap, $msgno) . (string)imap_body($imap, $msgno);
 
 		fwrite($backupFile, '<![CDATA['.$message.']]>');
 
@@ -60,10 +62,10 @@ foreach ($folders as $folder) {
 	echo "done\n";
 
 	fwrite($backupFile, '</folder>');
-
-	imap_close($mailbox);
-
 }
+
+// Close connection after all folders are processed
+imap_close($imap);
 
 fwrite($backupFile, '</folders>');
 fwrite($backupFile, '</backup>');
