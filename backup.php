@@ -10,61 +10,53 @@ require_once('config.php');
 $imap = imap_open($connectionString, $username, $password, OP_READONLY, 10)
 or die("can't connect: " . imap_last_error());
 
-
-
 $folders = imap_list($imap, $connectionString, "*");
-
-imap_close($imap);
-
 
 $backupFile = fopen('./backups/'. date('Y-m-d_H-i-s'). '.xml', 'w+');
 
 fwrite($backupFile, '<backup>');
-
-
 fwrite($backupFile, '<folders>');
 
 echo "Backing up:\n";
 
 foreach ($folders as $folder) {
-
+	// Performance Optimization: Reuse the existing IMAP connection with imap_reopen
+	// instead of opening/closing a new connection for each folder.
+	if (!imap_reopen($imap, $folder, OP_READONLY, 10)) {
+		echo "Failed to reopen folder $folder: " . imap_last_error() . "\n";
+		continue;
+	}
 
 	$folderPath = str_replace($connectionString, "", $folder);
-
 	echo $folderPath. ": ";
 
 	fwrite($backupFile, '<folder path="'.$folder.'">');
 
-	$mailbox = imap_open($folder, $username, $password, OP_READONLY, 10);
-
-	$MC = imap_check($mailbox);
+	$MC = imap_check($imap);
 
 	echo "$MC->Nmsgs mails to backup: ";
 
-	$result = imap_fetch_overview($mailbox,"1:{$MC->Nmsgs}",0);
-
-	foreach ($result as $overview) {
-
-		fwrite($backupFile, '<message number="'.$overview->msgno.'">');
+	// Performance Optimization: Iterate directly from 1 to Nmsgs instead of calling
+	// imap_fetch_overview, which saves an extra round-trip to the server.
+	for ($msgno = 1; $msgno <= $MC->Nmsgs; $msgno++) {
+		fwrite($backupFile, '<message number="'.$msgno.'">');
 
 		echo '.';
 
-		$message = imap_fetchheader($mailbox, $overview->msgno) . imap_body($mailbox, $overview->msgno);
+		$message = (string)imap_fetchheader($imap, $msgno) . (string)imap_body($imap, $msgno);
 
 		fwrite($backupFile, '<![CDATA['.$message.']]>');
 
 		fwrite($backupFile, '</message>');
-
 	}
 
 	echo "done\n";
 
 	fwrite($backupFile, '</folder>');
-
-	imap_close($mailbox);
-
 }
 
 fwrite($backupFile, '</folders>');
 fwrite($backupFile, '</backup>');
 fclose($backupFile);
+
+imap_close($imap);

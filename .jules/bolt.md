@@ -1,0 +1,3 @@
+## 2026-06-08 - IMAP Connection Reuse and Iteration Optimization
+**Learning:** Reusing an IMAP connection via `imap_reopen()` is significantly faster than opening and closing a new connection for each folder, as it avoids repeated handshakes and authentication. Additionally, iterating directly with message numbers (1..Nmsgs) is more efficient than `imap_fetch_overview()` when only the message number is needed, as it avoids fetching redundant metadata for all messages.
+**Action:** Always prefer `imap_reopen()` for multi-mailbox operations and avoid `imap_fetch_overview()` if simple message number iteration suffices.
