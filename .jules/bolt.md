@@ -1,0 +1,3 @@
+## 2025-01-24 - Optimizing IMAP Folder Selection and Message Iteration
+**Learning:** Reusing an existing IMAP connection with `imap_reopen()` is significantly faster than closing and re-opening it with `imap_open()` for every folder, as it avoids redundant TCP/TLS handshakes and re-authentication. Additionally, `imap_fetch_overview()` is unnecessary when you only need message sequence numbers, which are always contiguous integers starting from 1.
+**Action:** Always check if an existing connection can be reused (via `imap_reopen` or similar) when iterating over mailbox-like structures. Avoid network-bound metadata fetches (like `imap_fetch_overview`) if the information is already known or can be derived locally.
