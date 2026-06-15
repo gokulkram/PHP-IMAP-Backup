@@ -1,0 +1,3 @@
+## 2026-06-14 - IMAP Connection Reuse and Metadata Minimization
+**Learning:** In PHP's IMAP extension, `imap_open` is expensive due to TCP/TLS handshakes and authentication. `imap_reopen` allows switching mailboxes on the same connection, significantly reducing overhead. Additionally, `imap_fetch_overview` fetches various metadata (subject, date, etc.) that might not be needed if only the raw message content is required.
+**Action:** Always prefer `imap_reopen` over repeated `imap_open` calls when iterating through multiple mailboxes. Use direct message sequence numbers with `imap_fetchheader` and `imap_body` if the overview metadata is not used.
