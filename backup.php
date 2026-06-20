@@ -11,10 +11,8 @@ $imap = imap_open($connectionString, $username, $password, OP_READONLY, 10)
 or die("can't connect: " . imap_last_error());
 
 
-
+// Optimization: Keep the initial IMAP connection open to reuse it for folder processing via imap_reopen.
 $folders = imap_list($imap, $connectionString, "*");
-
-imap_close($imap);
 
 
 $backupFile = fopen('./backups/'. date('Y-m-d_H-i-s'). '.xml', 'w+');
@@ -35,21 +33,25 @@ foreach ($folders as $folder) {
 
 	fwrite($backupFile, '<folder path="'.$folder.'">');
 
-	$mailbox = imap_open($folder, $username, $password, OP_READONLY, 10);
+	// Optimization: Reuse the existing IMAP connection with imap_reopen to avoid the overhead of full re-authentication.
+	if (!$imap || !imap_reopen($imap, $folder, OP_READONLY, 10)) {
+		// Fallback to imap_open if reopen fails or connection is lost.
+		$imap = imap_open($folder, $username, $password, OP_READONLY, 10);
+	}
 
-	$MC = imap_check($mailbox);
+	$MC = imap_check($imap);
 
 	echo "$MC->Nmsgs mails to backup: ";
 
-	$result = imap_fetch_overview($mailbox,"1:{$MC->Nmsgs}",0);
+	// Optimization: Skip imap_fetch_overview and loop directly through message numbers.
+	// Message numbers are sequential (1 to N), so fetching the overview is a redundant server round-trip.
+	for ($msgno = 1; $msgno <= $MC->Nmsgs; $msgno++) {
 
-	foreach ($result as $overview) {
-
-		fwrite($backupFile, '<message number="'.$overview->msgno.'">');
+		fwrite($backupFile, '<message number="'.$msgno.'">');
 
 		echo '.';
 
-		$message = imap_fetchheader($mailbox, $overview->msgno) . imap_body($mailbox, $overview->msgno);
+		$message = (string)imap_fetchheader($imap, $msgno) . (string)imap_body($imap, $msgno);
 
 		fwrite($backupFile, '<![CDATA['.$message.']]>');
 
@@ -61,10 +63,13 @@ foreach ($folders as $folder) {
 
 	fwrite($backupFile, '</folder>');
 
-	imap_close($mailbox);
-
 }
 
 fwrite($backupFile, '</folders>');
 fwrite($backupFile, '</backup>');
 fclose($backupFile);
+
+// Close the reused IMAP connection at the end of the script.
+if ($imap) {
+	imap_close($imap);
+}
