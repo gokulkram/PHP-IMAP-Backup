@@ -1,0 +1,3 @@
+## 2025-05-14 - IMAP Connection Reuse and Sequence Looping
+**Learning:** Reusing an IMAP connection via `imap_reopen()` significantly reduces execution time by avoiding repeated authentication and TLS handshakes. In PHP 8+, `imap_reopen()` requires a valid resource; if the connection is lost, it will throw a TypeError unless checked. Also, direct sequence looping (1 to Nmsgs) avoids redundant metadata fetches via `imap_fetch_overview()`.
+**Action:** Implement `imap_reopen()` with a safety check/fallback to `imap_open()` and use direct sequence loops when message overviews aren't strictly required.
