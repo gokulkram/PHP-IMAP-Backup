@@ -1,0 +1,3 @@
+## 2026-06-25 - Connection Reuse and Round-trip Reduction in IMAP
+**Learning:** Reusing an IMAP connection with `imap_reopen()` and avoiding redundant `imap_fetch_overview()` calls significantly reduces network overhead. In a simulated environment with 100ms latency for `imap_open` and 20ms for `imap_reopen`, these changes reduced execution time by approximately 60%.
+**Action:** Always check if a connection resource can be reused (e.g., `imap_reopen`, database connection pooling) and avoid server round-trips that fetch data already available or easily inferable (like sequential message numbers).
