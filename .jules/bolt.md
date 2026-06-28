@@ -1,0 +1,3 @@
+## 2024-06-28 - [Reuse IMAP connections and optimize message loop]
+**Learning:** Reusing the initial IMAP connection with `imap_reopen()` significantly reduces the overhead of establishing new TLS/TCP handshakes and authentication for each folder. Additionally, skipping `imap_fetch_overview()` and looping directly through message sequence numbers (1 to Nmsgs) eliminates an unnecessary server round-trip and memory allocation for metadata that isn't fully utilized in a simple backup scenario.
+**Action:** Always prefer `imap_reopen()` over closing and reopening connections when iterating through mailboxes on the same server. Use direct sequence loops when full message metadata from an overview is not required.
