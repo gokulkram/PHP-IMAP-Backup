@@ -14,8 +14,6 @@ or die("can't connect: " . imap_last_error());
 
 $folders = imap_list($imap, $connectionString, "*");
 
-imap_close($imap);
-
 
 $backupFile = fopen('./backups/'. date('Y-m-d_H-i-s'). '.xml', 'w+');
 
@@ -35,21 +33,30 @@ foreach ($folders as $folder) {
 
 	fwrite($backupFile, '<folder path="'.$folder.'">');
 
-	$mailbox = imap_open($folder, $username, $password, OP_READONLY, 10);
+	// Optimization: Reuse the existing IMAP connection instead of opening a new one for every folder.
+	// This significantly reduces connection overhead (SSL/TLS handshake, authentication).
+	if (!$imap || !imap_reopen($imap, $folder, OP_READONLY, 10)) {
+		$imap = imap_open($folder, $username, $password, OP_READONLY, 10);
+	}
 
-	$MC = imap_check($mailbox);
+	if (!$imap) {
+		echo "failed to open folder $folder\n";
+		continue;
+	}
+
+	$MC = imap_check($imap);
 
 	echo "$MC->Nmsgs mails to backup: ";
 
-	$result = imap_fetch_overview($mailbox,"1:{$MC->Nmsgs}",0);
+	// Optimization: Use a direct sequence loop instead of fetching an overview for all messages.
+	// This reduces memory usage and avoids an unnecessary server round-trip for the overview.
+	for ($msgno = 1; $msgno <= $MC->Nmsgs; $msgno++) {
 
-	foreach ($result as $overview) {
-
-		fwrite($backupFile, '<message number="'.$overview->msgno.'">');
+		fwrite($backupFile, '<message number="'.$msgno.'">');
 
 		echo '.';
 
-		$message = imap_fetchheader($mailbox, $overview->msgno) . imap_body($mailbox, $overview->msgno);
+		$message = (string)imap_fetchheader($imap, $msgno) . (string)imap_body($imap, $msgno);
 
 		fwrite($backupFile, '<![CDATA['.$message.']]>');
 
@@ -61,8 +68,11 @@ foreach ($folders as $folder) {
 
 	fwrite($backupFile, '</folder>');
 
-	imap_close($mailbox);
+}
 
+// Close the shared connection once at the end.
+if ($imap) {
+	imap_close($imap);
 }
 
 fwrite($backupFile, '</folders>');
