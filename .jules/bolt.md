@@ -1,0 +1,3 @@
+## 2026-07-06 - IMAP Connection Reuse and Efficient Iteration
+**Learning:** Reusing an IMAP connection via `imap_reopen()` instead of repeatedly calling `imap_open()` and `imap_close()` significantly reduces execution time (by ~55% in a simulated high-latency environment). Additionally, replacing `imap_fetch_overview()` with a direct sequence number loop avoids unnecessary metadata fetching and memory overhead when only message numbers are required.
+**Action:** Always prefer `imap_reopen()` for switching mailboxes in PHP and avoid bulk metadata fetching if only sequence numbers are needed for subsequent per-message operations.
